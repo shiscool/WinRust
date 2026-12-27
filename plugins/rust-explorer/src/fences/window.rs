@@ -31,6 +31,9 @@ pub(crate) unsafe extern "system" fn fence_proc(h: HWND, m: u32, wp: WPARAM, lp:
             0
         }
         WM_NCHITTEST => {
+            if FENCES.lock().ok().is_some_and(|f| f.get(i).is_some_and(|f| f.locked)) {
+                return HTCLIENT as LRESULT;
+            }
             let screen = mouse_point(lp);
             let mut origin = POINT { x: 0, y: 0 };
             ClientToScreen(h, &mut origin);
@@ -129,12 +132,14 @@ pub(crate) unsafe extern "system" fn fence_proc(h: HWND, m: u32, wp: WPARAM, lp:
                     if added.is_some() { fit_min_width(h, i); save(); InvalidateRect(h, ptr::null(), 0); }
                     return 0;
                 }
-                // the title bar: move the fence. The track stores SCREEN coordinates: the window moves under the
-                // pointer during the drag, so client coordinates would shift with every step and the fence lagged
-                let mut sp = pt; ClientToScreen(h, &mut sp);
-                let mut origin = POINT { x: 0, y: 0 }; ClientToScreen(h, &mut origin);
-                *TRACK.lock().unwrap_or_else(|e| e.into_inner()) = Some((h as isize, 0, sp.x, sp.y, origin.x, origin.y, 0));
-                SetCapture(h);
+                // the title bar: move the fence (unless locked). The track stores SCREEN coordinates: the window moves
+                // under the pointer during the drag, so client coordinates would shift with every step and the fence lagged
+                if !FENCES.lock().ok().is_some_and(|f| f.get(i).is_some_and(|f| f.locked)) {
+                    let mut sp = pt; ClientToScreen(h, &mut sp);
+                    let mut origin = POINT { x: 0, y: 0 }; ClientToScreen(h, &mut origin);
+                    *TRACK.lock().unwrap_or_else(|e| e.into_inner()) = Some((h as isize, 0, sp.x, sp.y, origin.x, origin.y, 0));
+                    SetCapture(h);
+                }
                 return 0;
             }
             let item_hit = FENCES.lock().ok().and_then(|f| f.get(i).and_then(|f| f.sheets.get(f.active)).and_then(|sh| item_at(pt, sh, w, n)));
@@ -152,11 +157,22 @@ pub(crate) unsafe extern "system" fn fence_proc(h: HWND, m: u32, wp: WPARAM, lp:
                 return 0;
             }
             clear_selections(); // blank body of a fence: same as clicking its chrome
-            // Holding the left button on blank space starts a rubber-band selection over the active sheet's items.
-            let start = POINT { x: lp as i16 as i32, y: (lp >> 16) as i16 as i32 };
-            *MARQUEE.lock().unwrap_or_else(|e| e.into_inner()) = Some(Marquee { fence: i, start, current: start });
-            SetCapture(h);
-            trace(&format!("fence{i} down background -> marquee start ({},{})", start.x, start.y));
+            let locked = FENCES.lock().ok().is_some_and(|f| f.get(i).is_some_and(|f| f.locked));
+            let shift = GetKeyState(windows_sys::Win32::UI::Input::KeyboardAndMouse::VK_SHIFT as i32) < 0;
+            if !locked && !shift {
+                // Dragging blank body space moves the fence when unlocked.
+                let mut sp = pt; ClientToScreen(h, &mut sp);
+                let mut origin = POINT { x: 0, y: 0 }; ClientToScreen(h, &mut origin);
+                *TRACK.lock().unwrap_or_else(|e| e.into_inner()) = Some((h as isize, 0, sp.x, sp.y, origin.x, origin.y, 0));
+                SetCapture(h);
+                trace(&format!("fence{i} down background -> move start ({},{})", sp.x, sp.y));
+            } else {
+                // When locked (or holding Shift), blank-space drag performs a rubber-band selection.
+                let start = POINT { x: lp as i16 as i32, y: (lp >> 16) as i16 as i32 };
+                *MARQUEE.lock().unwrap_or_else(|e| e.into_inner()) = Some(Marquee { fence: i, start, current: start });
+                SetCapture(h);
+                trace(&format!("fence{i} down background -> marquee start ({},{})", start.x, start.y));
+            }
             InvalidateRect(h, ptr::null(), 0);
             0
         }

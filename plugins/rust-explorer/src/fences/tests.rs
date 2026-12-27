@@ -4,7 +4,7 @@
     fn fence_with(items: &[&str]) -> Fence {
         let mut s = Sheet::new("f");
         s.items = items.iter().map(|s| s.to_string()).collect();
-        Fence { sheets: vec![s], active: 0, x: 10, y: 20, w: 300, h: 260, hwnd: std::cell::Cell::new(0), sel: std::cell::RefCell::new(Selection::default()) }
+        Fence { sheets: vec![s], active: 0, x: 10, y: 20, w: 300, h: 260, locked: false, hwnd: std::cell::Cell::new(0), sel: std::cell::RefCell::new(Selection::default()) }
     }
 
     fn fence_titles(titles: &[&str]) -> Fence {
@@ -767,4 +767,15 @@
         let mut tight = RECT { left: 100, top: 100, right: 222, bottom: 182 };
         snap_sizing_rect(&mut tight, WMSZ_BOTTOMRIGHT, &[215], &[175], 10, 120, 80);
         assert_eq!((tight.right, tight.bottom), (222, 182));
+    }
+
+    #[test]
+    fn locked_flag_survives_save_load_round_trip() {
+        let mut a = fence_titles(&["Work"]);
+        a.locked = true;
+        let b = fence_titles(&["Home"]);
+        let back = load_text(&save_text(&[a, b]));
+        assert_eq!(back.len(), 2);
+        assert!(back[0].locked);
+        assert!(!back[1].locked);
     }

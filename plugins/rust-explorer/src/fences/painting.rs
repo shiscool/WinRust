@@ -118,6 +118,20 @@ pub(crate) unsafe fn paint(h: HWND, i: usize) {
     }
     tab.right = tab.left + sc(PLUS_W);
     text_at(&mut surf, "+", tab, c.text, false);
+    let lock_rc = lock_button_rect(wd);
+    if lock_rc.left > tab.right + sc(2) {
+        let (lw, lh) = ((lock_rc.right - lock_rc.left).max(1), (lock_rc.bottom - lock_rc.top).max(1));
+        if let Some(sc_) = Scratch::new(lw + sc(2), lh + sc(2)) {
+            let tr = RECT { left: sc(1), top: sc(1), right: lw + sc(1), bottom: lh + sc(1) };
+            let glyph = if f.locked { "\u{E72E}" } else { "\u{E785}" };
+            let col = if f.locked { c.accent } else { c.dim };
+            if draw_mdl2_glyph_native(sc_.dc, glyph, tr, col) {
+                let px = sc_.pixels();
+                drop(sc_);
+                surf.over_premultiplied(&px, lw + sc(2), lh + sc(2), lock_rc.left - sc(1), lock_rc.top - sc(1));
+            }
+        }
+    }
 
     let selected = f.sel.borrow().items.clone();
     let item_drag = ITEM_DRAG.lock().ok().and_then(|d| *d).filter(|d| d.dragging && d.fence == i);

@@ -10,7 +10,6 @@ pub(crate) const M_ICONS: usize = 5;
 pub(crate) const M_LIST: usize = 6;
 pub(crate) const M_DELETE: usize = 11;
 pub(crate) const M_RENAME: usize = 22;
-pub(crate) const M_LOCK: usize = 23;
 pub(crate) const M_SORT_NAME: usize = 30;
 pub(crate) const M_SORT_DATE: usize = 31;
 pub(crate) const M_SORT_SIZE: usize = 32;
@@ -64,7 +63,7 @@ pub(crate) unsafe fn bg_menu(h: HWND, i: usize, at: POINT) {
     unsafe {
     clear_selections(); // any click on the fence's chrome/background cancels item highlights
     let m = CreatePopupMenu();
-    let (sheets, is_mirror, locked) = FENCES.lock().map(|f| f.get(i).map(|f| (f.sheets.len(), f.sheets.get(f.active).is_some_and(|s| s.dir().is_some()), f.locked)).unwrap_or((0, false, false))).unwrap_or((0, false, false));
+    let (sheets, is_mirror) = FENCES.lock().map(|f| f.get(i).map(|f| (f.sheets.len(), f.sheets.get(f.active).is_some_and(|s| s.dir().is_some()))).unwrap_or((0, false))).unwrap_or((0, false));
     menu::item(m, M_SHEET, "\u{E710}", t!("新建 sheet", "New sheet", ja: "シートを新規作成", pt: "Nova folha", zh: "新建 sheet", es: "Nueva hoja", de: "Neues Blatt", fr: "Nouvelle feuille", tr: "Yeni sayfa", tw: "新增頁面", ko: "새 시트", pl: "Nowy arkusz"), false);
     menu::item(m, M_RENAME, "\u{E8AC}", t!("重命名这个 sheet…", "Rename this sheet…", ja: "このシートの名前を変更…", pt: "Renomear esta folha…", zh: "重命名这个 sheet…", es: "Renombrar esta hoja…", de: "Dieses Blatt umbenennen …", fr: "Renommer cette feuille…", tr: "Bu sayfayı yeniden adlandır…", tw: "重新命名此頁面…", ko: "이 시트 이름 바꾸기…", pl: "Zmień nazwę tego arkusza…"), false);
     // The last sheet cannot be deleted on its own: with one sheet the only way out is dissolving the whole fence.
@@ -96,12 +95,6 @@ pub(crate) unsafe fn bg_menu(h: HWND, i: usize, at: POINT) {
     menu::item(sort, M_SORT_SIZE, "\u{E9D9}", t!("Упорядочить значки по размеру", "Sort icons by size", ja: "サイズ順にアイコンを並べ替え", pt: "Classificar ícones por tamanho", zh: "按大小排列图标", es: "Ordenar íconos por tamaño", de: "Symbole nach Größe sortieren", fr: "Trier les icônes par taille", tr: "Simgeleri boyuta göre sırala", tw: "依大小排列圖示", pl: "Sortuj ikony według rozmiaru"), false);
     menu::submenu(m, "\u{E8CB}", t!("Сортировка", "Sort by", ja: "並べ替え", pt: "Classificar por", zh: "排序方式", es: "Ordenar por", de: "Sortieren nach", fr: "Trier par", tr: "Sırala", tw: "排序方式", pl: "Sortuj według"), sort);
     menu::sep(m);
-    let lock_label = if locked {
-        t!("Разблокировать фенс", "Unlock fence", ja: "フェンスのロックを解除", pt: "Desbloquear cerca", zh: "解锁收纳格", es: "Desbloquear valla", de: "Fence entsperren", fr: "Déverrouiller la fence", tr: "Çitin kilidini aç", tw: "解鎖收納格", ko: "펜스 잠금 해제", pl: "Odblokuj zagrodę")
-    } else {
-        t!("Заблокировать фенс", "Lock fence", ja: "フェンスをロック", pt: "Bloquear cerca", zh: "锁定收纳格", es: "Bloquear valla", de: "Fence sperren", fr: "Verrouiller la fence", tr: "Çiti kilitle", tw: "鎖定收納格", ko: "펜스 잠금", pl: "Zablokuj zagrodę")
-    };
-    menu::item(m, M_LOCK, if locked { "\u{E72E}" } else { "\u{E785}" }, lock_label, locked);
     let dissolve = t!("Расформировать фенс", "Dissolve fence", ja: "フェンスを解散", pt: "Dissolver cerca", zh: "解散格子", es: "Disolver valla", de: "Fence auflösen", fr: "Dissoudre la fence", tr: "Çiti dağıt", tw: "解散收納格", ko: "펜스 해산", pl: "Rozwiąż zagrodę");
     menu::item(m, M_DELETE, "\u{E74D}", dissolve, false);
     let id = menu::track_at(h, m, Some(at)) as usize;
@@ -135,7 +128,6 @@ pub(crate) unsafe fn bg_menu(h: HWND, i: usize, at: POINT) {
                     }
                 }
                 id if SIZES.iter().any(|(sid, _)| *sid == id) => { if let Some((_, preset)) = SIZES.iter().find(|(sid, _)| *sid == id) { if let Some(s) = f.sheets.get_mut(f.active) { s.scale = *preset; changed = true; } } }
-                M_LOCK => { f.locked = !f.locked; changed = true; }
                 M_DELETE => want_delete = true,
                 M_RENAME => want_rename = true,
                 _ => {}

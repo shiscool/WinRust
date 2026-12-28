@@ -156,7 +156,7 @@ pub(crate) fn detach_sheet_at(fences: &mut Vec<Fence>, src_f: usize, src_s: usiz
     let sheet = src.sheets.remove(src_s);
     src.active = src_s.min(src.sheets.len() - 1);
     src.sel.borrow_mut().clear();
-    fences.push(Fence { sheets: vec![sheet], active: 0, x, y, w, h, hwnd: std::cell::Cell::new(0), sel: std::cell::RefCell::new(Selection::default()) });
+    fences.push(Fence { sheets: vec![sheet], active: 0, x, y, w, h, locked: false, hwnd: std::cell::Cell::new(0), sel: std::cell::RefCell::new(Selection::default()) });
     Some(fences.len() - 1)
 }
 

@@ -77,6 +77,19 @@ pub(crate) unsafe fn draw_text_native(dc: HDC, s: &str, r: RECT, colorref: u32, 
     }
 }
 
+/// Draws a Segoe MDL2 Assets icon glyph (e.g. lock/unlock) centered in `r` onto a premultiplied scratch DC.
+pub(crate) unsafe fn draw_mdl2_glyph_native(dc: HDC, glyph: &str, r: RECT, colorref: u32) -> bool {
+    unsafe {
+        let _pm = winrust_common::dwrite::premultiplied_scope(true);
+        let font = ui::font(12, 400, "Segoe MDL2 Assets") as HFONT;
+        let old = SelectObject(dc, font as HGDIOBJ);
+        let flags = DT_SINGLELINE | DT_VCENTER | DT_CENTER | DT_NOPREFIX;
+        let ok = winrust_common::dwrite::draw_text(dc, glyph, r, colorref, flags);
+        SelectObject(dc, old);
+        ok
+    }
+}
+
 /// GDI+ fallback for systems where DirectWrite/Direct2D is unavailable; centred or left-aligned in `r`.
 pub(crate) unsafe fn draw_text_gp(dc: HDC, s: &str, r: RECT, colorref: u32, left: bool) {
     use windows_sys::Win32::Graphics::GdiPlus::*;

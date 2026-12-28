@@ -4,7 +4,7 @@
     fn fence_with(items: &[&str]) -> Fence {
         let mut s = Sheet::new("f");
         s.items = items.iter().map(|s| s.to_string()).collect();
-        Fence { sheets: vec![s], active: 0, x: 10, y: 20, w: 300, h: 260, hwnd: std::cell::Cell::new(0), sel: std::cell::RefCell::new(Selection::default()) }
+        Fence { sheets: vec![s], active: 0, x: 10, y: 20, w: 300, h: 260, locked: false, hwnd: std::cell::Cell::new(0), sel: std::cell::RefCell::new(Selection::default()) }
     }
 
     fn fence_titles(titles: &[&str]) -> Fence {
@@ -684,4 +684,22 @@
         assert!(!refresh_sheet_folder(&mut back_sh), "folder polling preserves the saved manual order");
         assert_eq!(back_sh.items, order);
         let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn locked_flag_survives_save_load_round_trip() {
+        let mut a = fence_titles(&["Work"]);
+        a.locked = true;
+        let b = fence_titles(&["Home"]);
+        let back = load_text(&save_text(&[a, b]));
+        assert_eq!(back.len(), 2);
+        assert!(back[0].locked);
+        assert!(!back[1].locked);
+    }
+
+    #[test]
+    fn lock_button_rect_sits_at_right_edge_of_title_bar() {
+        let rc = lock_button_rect(340);
+        assert!(rc.left > 0 && rc.right < 340);
+        assert!(rc.right > rc.left && rc.bottom > rc.top);
     }

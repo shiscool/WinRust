@@ -84,6 +84,7 @@ pub(crate) struct Fence {
     sheets: Vec<Sheet>,
     active: usize,
     x: i32, y: i32, w: i32, h: i32, // the place in virtual-screen coordinates
+    locked: bool,
     hwnd: std::cell::Cell<isize>,
     sel: std::cell::RefCell<Selection>, // selected items of the active sheet, runtime only
 }
@@ -200,6 +201,7 @@ mod persist;
 mod selection;
 mod lifecycle;
 mod layout;
+mod lock;
 mod mirror;
 mod surface;
 mod painting;
@@ -219,6 +221,7 @@ pub(crate) use persist::*;
 pub(crate) use selection::*;
 pub(crate) use lifecycle::*;
 pub(crate) use layout::*;
+pub(crate) use lock::*;
 pub(crate) use mirror::*;
 pub(crate) use surface::*;
 pub(crate) use painting::*;
